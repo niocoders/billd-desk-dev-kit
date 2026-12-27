@@ -138,9 +138,10 @@ jobs:
             if (pkg.dependencies) {
               delete pkg.dependencies['@nut-tree/nut-js'];
               delete pkg.dependencies['@nut-tree/shared'];
+              delete pkg.dependencies['billd-deploy'];
             }
             fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
-            console.log(`[OK] package.json productName -> ${brandName}，并已清理已下架的 @nut-tree/* 残留依赖`);
+            console.log(`[OK] package.json productName -> ${brandName}，并已清理 @nut-tree/* 与非客户端依赖 billd-deploy`);
           }
           // 删除包含旧 404 包记录的 lockfile，并将 .npmrc 切回 npmjs 官方源（GitHub 机房拉包最快且无镜像不同步问题）
           const lockPath = path.join(root, 'pnpm-lock.yaml');
