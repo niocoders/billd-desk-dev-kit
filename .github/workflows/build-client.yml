@@ -86,10 +86,10 @@ jobs:
       - name: Checkout deploy kit
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -130,14 +130,24 @@ jobs:
           const turnUser = process.env.TURN_USER || 'billd';
           const turnPassword = process.env.TURN_PASSWORD || '';
 
-          // 1. 更新 package.json 中的 productName
+          // 1. 更新 package.json 中的 productName，并移除上游已下架的私有残留依赖 @nut-tree/*（代码已迁移至 @nut-tree-fork/*）
           const pkgPath = path.join(root, 'package.json');
           if (fs.existsSync(pkgPath)) {
             const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
             pkg.productName = brandName;
+            if (pkg.dependencies) {
+              delete pkg.dependencies['@nut-tree/nut-js'];
+              delete pkg.dependencies['@nut-tree/shared'];
+            }
             fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
-            console.log(`[OK] package.json productName -> ${brandName}`);
+            console.log(`[OK] package.json productName -> ${brandName}，并已清理已下架的 @nut-tree/* 残留依赖`);
           }
+          // 删除包含旧 404 包记录的 lockfile，并将 .npmrc 切回 npmjs 官方源（GitHub 机房拉包最快且无镜像不同步问题）
+          const lockPath = path.join(root, 'pnpm-lock.yaml');
+          if (fs.existsSync(lockPath)) {
+            fs.unlinkSync(lockPath);
+          }
+          fs.writeFileSync(path.join(root, '.npmrc'), 'shamefully-hoist=true\nregistry=https://registry.npmjs.org/\n', 'utf8');
 
           // 2. 更新 electron-builder.json5 中的 appId / productName，并修复上游 icon.incs 拼写问题
           const ebPath = path.join(root, 'electron-builder.json5');
