@@ -13,6 +13,8 @@ RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.
  && if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
 
 COPY . .
+# 修正上游 vite.config.ts 硬编码的外部 CDN 路径，确保自托管 Web 端静态资源走本机 Nginx
+RUN node -e "const fs=require('fs');if(fs.existsSync('vite.config.ts')){let s=fs.readFileSync('vite.config.ts','utf8');s=s.replace(/return\s+['\"]https:\/\/resource\.hsslive\.cn\/billd-desk\/dist\/['\"];/g,\"return '/';\");fs.writeFileSync('vite.config.ts',s,'utf8');}"
 ENV VITE_APP_RELEASE_PROJECT_ISWEB=true
 RUN sh -c "$BUILD_CMD"
 
