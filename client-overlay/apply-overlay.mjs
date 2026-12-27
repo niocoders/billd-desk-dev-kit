@@ -263,8 +263,8 @@ if (fs.existsSync(electronMainPath)) {
       "import fs from 'fs';\nimport path from 'path';"
     );
     em = em.replace(
-      '  shell,\n} from \'electron\';',
-      "  shell,\n  Tray,\n  nativeImage,\n} from 'electron';"
+      /shell,?\s*\r?\n\}\s*from\s*['"]electron['"];/,
+      "shell,\n  Tray,\n  nativeImage,\n} from 'electron';"
     );
     const trayInit = `
   try {
