@@ -74,6 +74,18 @@ fi
 
 ./scripts/sync-config.sh
 
+# 若存在商用 UI 覆盖层且已拉取前端源码，自动注入 Web 端商用深色界面
+if [[ -f ./client-overlay/apply-overlay.mjs && -f ./repos/billd-desk/package.json ]]; then
+  if command -v node >/dev/null 2>&1; then
+    echo "[*] 注入商用级深色 UI 覆盖层到 repos/billd-desk (Web 端)..."
+    node ./client-overlay/apply-overlay.mjs ./repos/billd-desk --web
+  else
+    echo "[*] 宿主机未装 Node，使用临时 node:20-alpine 容器注入商用 UI 覆盖层..."
+    docker run --rm -v "${ROOT_DIR}:/work" -w /work node:20-alpine \
+      node /work/client-overlay/apply-overlay.mjs /work/repos/billd-desk --web
+  fi
+fi
+
 # 3. 启动 Docker Compose
 cd "${ROOT_DIR}/server"
 case "$MODE" in

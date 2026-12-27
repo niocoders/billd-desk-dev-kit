@@ -1,0 +1,538 @@
+// ============================================================
+// Commercial UU Remote / ToDesk Pro Global Design System
+// ============================================================
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #0b0f19;
+  color: #f1f5f9;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', 'Segoe UI',
+    system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+// ---------- 主控台 (remote/index.vue) 商业化重构样式 ----------
+.remote-wrap {
+  width: 100%;
+  height: 100vh !important;
+  padding: 58px 32px 24px !important;
+  background: radial-gradient(
+      circle at 85% 12%,
+      rgba(59, 130, 246, 0.14),
+      transparent 42%
+    ),
+    radial-gradient(
+      circle at 10% 90%,
+      rgba(6, 182, 212, 0.1),
+      transparent 45%
+    ),
+    #0b0f19 !important;
+  overflow-y: auto !important;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+  }
+
+  .container {
+    max-width: 820px;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  // 本机设备卡片
+  .local-device {
+    background: linear-gradient(
+      145deg,
+      rgba(22, 30, 48, 0.94),
+      rgba(15, 21, 35, 0.96)
+    ) !important;
+    border: 1px solid rgba(148, 163, 184, 0.14) !important;
+    border-radius: 16px !important;
+    padding: 22px 26px !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28) !important;
+    margin: 0 !important;
+
+    .label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px !important;
+      font-weight: 600 !important;
+      color: #94a3b8 !important;
+      letter-spacing: 0.4px;
+      margin-bottom: 16px !important;
+    }
+
+    .info {
+      display: grid !important;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      align-items: center;
+
+      @media (max-width: 680px) {
+        grid-template-columns: 1fr;
+      }
+
+      .info-left,
+      .info-right {
+        width: auto !important;
+        background: rgba(11, 15, 25, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.1);
+        border-radius: 12px;
+        padding: 14px 18px;
+
+        .txt {
+          font-size: 12px !important;
+          color: #64748b !important;
+          margin-bottom: 6px !important;
+        }
+
+        .code-info {
+          display: flex !important;
+          align-items: center !important;
+          gap: 10px;
+
+          .code {
+            font-size: 26px !important;
+            font-weight: 700 !important;
+            letter-spacing: 2px;
+            font-variant-numeric: tabular-nums;
+            font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+            color: #f8fafc !important;
+            line-height: 1.2 !important;
+            user-select: text !important;
+          }
+
+          .ico {
+            width: 28px !important;
+            height: 28px !important;
+            border-radius: 8px;
+            background-color: rgba(59, 130, 246, 0.12) !important;
+            background-size: 15px 15px !important;
+            background-position: center !important;
+            background-repeat: no-repeat !important;
+            filter: invert(0.88) sepia(0.2) saturate(2) hue-rotate(185deg);
+            transition: all 0.18s ease;
+            cursor: pointer;
+
+            &:hover {
+              background-color: rgba(59, 130, 246, 0.28) !important;
+              transform: translateY(-1px);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 远程控制卡片
+  .remote-device {
+    background: linear-gradient(
+      145deg,
+      rgba(22, 30, 48, 0.94),
+      rgba(15, 21, 35, 0.96)
+    ) !important;
+    border: 1px solid rgba(59, 130, 246, 0.22) !important;
+    border-radius: 16px !important;
+    padding: 22px 26px !important;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3) !important;
+    margin: 0 !important;
+
+    .label {
+      font-size: 15px !important;
+      font-weight: 600 !important;
+      color: #f8fafc !important;
+      margin-bottom: 14px !important;
+    }
+
+    .info {
+      display: flex !important;
+      align-items: stretch !important;
+      gap: 12px;
+
+      .ipt-wrap {
+        flex: 1 !important;
+        width: auto !important;
+        position: relative;
+
+        .ipt-top {
+          display: flex !important;
+          align-items: center;
+          height: 48px !important;
+          background: #0b0f19 !important;
+          border: 1px solid rgba(148, 163, 184, 0.22) !important;
+          border-radius: 12px !important;
+          padding: 0 14px !important;
+          transition: all 0.2s ease;
+
+          &:focus-within {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+          }
+
+          .ipt {
+            flex: 1 !important;
+            width: 100% !important;
+            height: 100% !important;
+            background: transparent !important;
+            border: none !important;
+            outline: none !important;
+            color: #f8fafc !important;
+            font-size: 18px !important;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            font-variant-numeric: tabular-nums;
+
+            &::placeholder {
+              color: #475569 !important;
+              font-size: 14px;
+              font-weight: 400;
+              letter-spacing: 0;
+            }
+          }
+
+          .arrow-down {
+            filter: invert(0.8);
+            opacity: 0.75;
+            transition: transform 0.2s ease;
+            &.active {
+              transform: rotate(180deg);
+            }
+          }
+        }
+
+        .ipt-bottom {
+          .link-device-list {
+            margin-top: 6px;
+            background: #161f33 !important;
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
+            border-radius: 12px !important;
+            box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45) !important;
+            overflow: hidden;
+
+            .link-device-item {
+              color: #e2e8f0 !important;
+              padding: 0 16px !important;
+              height: 42px !important;
+              &:hover {
+                background: rgba(59, 130, 246, 0.14) !important;
+              }
+              .left {
+                font-family: 'JetBrains Mono', Consolas, monospace;
+                font-size: 15px !important;
+                font-weight: 600;
+              }
+            }
+            .null {
+              color: #64748b !important;
+              padding: 14px;
+              text-align: center;
+              font-size: 13px;
+            }
+          }
+        }
+      }
+
+      .btn {
+        min-width: 128px !important;
+        height: 48px !important;
+        border-radius: 12px !important;
+        background: linear-gradient(135deg, #3b82f6, #06b6d4) !important;
+        color: #ffffff !important;
+        font-size: 15px !important;
+        font-weight: 600 !important;
+        letter-spacing: 1px;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        box-shadow: 0 8px 22px rgba(59, 130, 246, 0.35);
+        transition: all 0.2s ease;
+        cursor: pointer;
+
+        &:hover:not(.gray) {
+          transform: translateY(-1px);
+          box-shadow: 0 12px 28px rgba(59, 130, 246, 0.5);
+        }
+
+        &.gray {
+          background: rgba(51, 65, 85, 0.7) !important;
+          color: #64748b !important;
+          box-shadow: none !important;
+          cursor: not-allowed !important;
+        }
+      }
+    }
+  }
+
+  // 一键商用场景预设栏（由 overlay 注入）
+  .pro-presets-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+
+    .preset-card {
+      background: rgba(19, 25, 38, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+
+      &:hover {
+        border-color: rgba(59, 130, 246, 0.5);
+        background: rgba(30, 41, 59, 0.85);
+        transform: translateY(-1px);
+      }
+      &.active {
+        border-color: #3b82f6;
+        background: rgba(59, 130, 246, 0.14);
+        box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.35);
+      }
+      .p-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #f1f5f9;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .p-desc {
+        font-size: 11px;
+        color: #94a3b8;
+      }
+    }
+  }
+
+  .tip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px !important;
+    color: #4ade80 !important;
+    background: rgba(34, 197, 94, 0.1);
+    border: 1px solid rgba(34, 197, 94, 0.25);
+    padding: 5px 12px;
+    border-radius: 999px;
+    width: fit-content;
+    margin: 0 !important;
+
+    &::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+  }
+
+  // 高级串流参数卡片
+  .link-config {
+    background: rgba(19, 25, 38, 0.78) !important;
+    border: 1px solid rgba(148, 163, 184, 0.12) !important;
+    border-radius: 14px !important;
+    padding: 16px 20px !important;
+    margin: 0 !important;
+
+    .link-item {
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.08);
+      &:last-child {
+        border-bottom: none;
+      }
+      .link-label {
+        color: #94a3b8 !important;
+        font-size: 13px !important;
+        min-width: 74px;
+      }
+    }
+  }
+
+  // 被控状态横幅
+  .list {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    border-radius: 12px;
+    padding: 14px 18px;
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #fecaca;
+      font-size: 14px;
+      font-weight: 500;
+      .del {
+        padding: 5px 14px;
+        border-radius: 8px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        &:hover {
+          background: #dc2626;
+        }
+      }
+    }
+  }
+}
+
+// ---------- 远程桌面会话窗口 (webrtc/index.vue) 商用顶部毛玻璃 HUD ----------
+.webrtc-wrap {
+  background: #050810 !important;
+
+  .pro-hud-bar {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    user-select: none;
+
+    .hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      color: #e2e8f0;
+      font-size: 12px;
+
+      .hud-metric {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-variant-numeric: tabular-nums;
+        color: #cbd5e1;
+        padding-right: 10px;
+        border-right: 1px solid rgba(148, 163, 184, 0.16);
+      }
+
+      .hud-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 8px #22c55e;
+      }
+
+      .hud-btn {
+        height: 26px;
+        padding: 0 10px;
+        border-radius: 999px;
+        background: rgba(51, 65, 85, 0.55);
+        color: #f1f5f9;
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        border: none;
+
+        &:hover {
+          background: rgba(59, 130, 246, 0.45);
+        }
+        &.active {
+          background: #3b82f6;
+          color: #fff;
+        }
+        &.danger {
+          background: rgba(239, 68, 68, 0.85);
+          color: #fff;
+          &:hover {
+            background: #dc2626;
+          }
+        }
+      }
+    }
+
+    .hud-drawer {
+      margin-top: 8px;
+      width: 520px;
+      max-width: 92vw;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 16px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      color: #e2e8f0;
+
+      .link-config {
+        .link-item {
+          padding: 6px 0;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+          &:last-child {
+            border-bottom: none;
+          }
+          .link-label {
+            color: #94a3b8;
+            min-width: 72px;
+            font-size: 12px;
+          }
+        }
+      }
+    }
+  }
+
+  .loading {
+    background: rgba(5, 8, 16, 0.92) !important;
+    backdrop-filter: blur(10px);
+    color: #e2e8f0 !important;
+    font-size: 15px !important;
+    letter-spacing: 0.5px;
+  }
+}
+
+// 通用密码弹窗与地址配置弹窗暗色适配
+.modal-wrap,
+.pwd-modal-wrap,
+.url-modal-wrap {
+  .container,
+  .content {
+    background: #161e2e !important;
+    color: #f1f5f9 !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    border-radius: 14px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6) !important;
+  }
+  input {
+    background: #0b0f19 !important;
+    color: #f8fafc !important;
+    border: 1px solid rgba(148, 163, 184, 0.25) !important;
+    border-radius: 8px !important;
+  }
+}

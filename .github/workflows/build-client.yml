@@ -141,6 +141,13 @@ jobs:
             fi
           fi
 
+      - name: Apply Commercial UI & Electron Overlay (UU Remote / ToDesk style)
+        shell: bash
+        run: |
+          if [ -f "client-overlay/apply-overlay.mjs" ]; then
+            node client-overlay/apply-overlay.mjs client-src
+          fi
+
       - name: Inject custom branding, fix macOS icon path & configure endpoints
         shell: bash
         run: |
