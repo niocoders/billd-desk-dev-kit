@@ -19,6 +19,8 @@
 import { darkTheme, GlobalThemeOverrides, NConfigProvider } from 'naive-ui';
 import { onMounted } from 'vue';
 
+import '@/assets/css/commercial-ui.scss';
+
 import {
   fetchDeskVersionByVersion,
   fetchDeskVersionCheck,
@@ -121,6 +123,4 @@ async function getClient() {
 }
 </script>
 
-<style lang="scss">
-@use '@/assets/css/commercial-ui.scss';
-</style>
+<style lang="scss" scoped></style>
