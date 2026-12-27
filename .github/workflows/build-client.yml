@@ -43,6 +43,17 @@ on:
         description: "发布到 GitHub Releases 的版本号（如 v1.0.0；留空则仅保存 Actions 构建产物）"
         required: false
         default: ""
+      platforms:
+        description: "构建目标平台（all=三端 / win-linux=仅Win+Linux极速打包 / win / mac / linux）"
+        type: choice
+        required: false
+        default: "all"
+        options:
+          - all
+          - win-linux
+          - win
+          - mac
+          - linux
   push:
     tags:
       - "v*"
@@ -51,22 +62,39 @@ permissions:
   contents: write
 
 jobs:
+  prepare-matrix:
+    name: Select Target Platforms
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        shell: bash
+        env:
+          PLATFORMS: ${{ inputs.platforms || 'all' }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const all = [
+            { key: 'win',   os_label: 'windows-x64', runner: 'windows-latest', eb_args: '--win --x64' },
+            { key: 'mac',   os_label: 'macos-arm64', runner: 'macos-14',       eb_args: '--mac' },
+            { key: 'linux', os_label: 'linux-x64',   runner: 'ubuntu-latest',  eb_args: '--linux --x64' },
+          ];
+          const p = (process.env.PLATFORMS || 'all').trim();
+          let include = all;
+          if (p === 'win-linux') include = all.filter(x => x.key === 'win' || x.key === 'linux');
+          else if (p === 'win' || p === 'mac' || p === 'linux') include = all.filter(x => x.key === p);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`);
+          EOF
+
   build:
     name: Build (${{ matrix.os_label }})
+    needs: prepare-matrix
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os_label: windows-x64
-            runner: windows-latest
-            eb_args: "--win --x64"
-          - os_label: macos-universal
-            runner: macos-latest
-            eb_args: "--mac"
-          - os_label: linux-x64
-            runner: ubuntu-latest
-            eb_args: "--linux --x64"
+      matrix: ${{ fromJson(needs.prepare-matrix.outputs.matrix) }}
 
     env:
       BRAND_NAME: ${{ inputs.brand_name || vars.BRAND_NAME || 'MyRemoteDesk' }}
@@ -234,13 +262,21 @@ jobs:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
-    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' }}
+    if: ${{ !cancelled() && (startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '') }}
     steps:
-      - name: Download all platform artifacts
+      - name: Download all succeeded platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
+
+      - name: Verify release files exist
+        run: |
+          if [ ! -d release-files ] || [ -z "$(ls -A release-files)" ]; then
+            echo "[ERROR] 没有任何平台产出可发布的安装包" >&2
+            exit 1
+          fi
+          ls -lh release-files/
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
