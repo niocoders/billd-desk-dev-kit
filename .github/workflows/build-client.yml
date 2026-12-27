@@ -108,6 +108,7 @@ jobs:
       TURN_PASSWORD: ${{ secrets.TURN_PASSWORD || '' }}
       UPSTREAM_REPO: ${{ inputs.upstream_repo || vars.UPSTREAM_REPO || 'galaxy-s10/billd-desk' }}
       UPSTREAM_REF: ${{ inputs.upstream_ref || vars.UPSTREAM_REF || '' }}
+      RELEASE_TAG: ${{ inputs.release_tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
     steps:
@@ -158,11 +159,15 @@ jobs:
           const turnUser = process.env.TURN_USER || 'billd';
           const turnPassword = process.env.TURN_PASSWORD || '';
 
-          // 1. 更新 package.json 中的 productName，并移除上游已下架的私有残留依赖 @nut-tree/*（代码已迁移至 @nut-tree-fork/*）
+          // 1. 更新 package.json 中的 productName 与 version，并移除上游已下架的私有残留依赖 @nut-tree/* 以及非客户端依赖 billd-deploy
           const pkgPath = path.join(root, 'package.json');
           if (fs.existsSync(pkgPath)) {
             const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
             pkg.productName = brandName;
+            const cleanVer = (process.env.RELEASE_TAG || '').replace(/^v/i, '');
+            if (/^\d+\.\d+\.\d+/.test(cleanVer)) {
+              pkg.version = cleanVer;
+            }
             if (pkg.dependencies) {
               delete pkg.dependencies['@nut-tree/nut-js'];
               delete pkg.dependencies['@nut-tree/shared'];
@@ -198,7 +203,17 @@ jobs:
             console.log(`[OK] src/spec-config.ts prodDomain -> ${prodDomain}`);
           }
 
-          // 4. 更新 index.html 标题
+          // 4. 修复上游 vite.config.ts 生产打包 base 路径（原代码桌面端返回 'dist' 导致 file:// 加载 /dist/assets/ 404 白屏）
+          const viteCfgPath = path.join(root, 'vite.config.ts');
+          if (fs.existsSync(viteCfgPath)) {
+            let vcfg = fs.readFileSync(viteCfgPath, 'utf8');
+            vcfg = vcfg.replace(/return\s+['"]dist['"];/g, "return './';");
+            vcfg = vcfg.replace(/return\s+['"]https:\/\/resource\.hsslive\.cn\/billd-desk\/dist\/['"];/g, "return './';");
+            fs.writeFileSync(viteCfgPath, vcfg, 'utf8');
+            console.log("[OK] vite.config.ts 生产 base 路径已修正为 './'（修复 Electron 打包后白屏/打不开问题）");
+          }
+
+          // 5. 更新 index.html 标题
           const indexHtml = path.join(root, 'index.html');
           if (fs.existsSync(indexHtml)) {
             let html = fs.readFileSync(indexHtml, 'utf8');
@@ -236,6 +251,12 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec vite build
+          if grep -qE '(src|href)="/dist/assets/' dist/index.html; then
+            echo "[ERROR] dist/index.html 仍包含绝对路径 /dist/assets/，Electron 本地加载会白屏！" >&2
+            cat dist/index.html >&2
+            exit 1
+          fi
+          echo "[OK] dist/index.html 静态资源相对路径校验通过"
           pnpm exec electron-builder ${{ matrix.eb_args }} --publish never
 
       - name: Collect installers
