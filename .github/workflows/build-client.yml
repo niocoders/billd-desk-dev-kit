@@ -244,7 +244,7 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           if [ -d client-src/electron-release ]; then
-            find client-src/electron-release -type f \
+            find client-src/electron-release -maxdepth 2 -type f \
               \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) \
               ! -name "*blockmap*" \
               -exec cp -v {} artifacts/ \;
