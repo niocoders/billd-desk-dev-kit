@@ -7,8 +7,10 @@ ARG BUILD_CMD="pnpm run build"
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-COPY package.json pnpm-lock.yaml* package-lock.json* ./
-RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile || pnpm install; else npm install; fi
+COPY package.json pnpm-lock.yaml* package-lock.json* .npmrc* ./
+# 自动清理上游残留的已下架 @nut-tree/* 依赖（代码已改用 @nut-tree-fork/*）
+RUN node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));if(p.dependencies&&(p.dependencies['@nut-tree/nut-js']||p.dependencies['@nut-tree/shared'])){delete p.dependencies['@nut-tree/nut-js'];delete p.dependencies['@nut-tree/shared'];fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');if(fs.existsSync('pnpm-lock.yaml'))fs.unlinkSync('pnpm-lock.yaml');}" \
+ && if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
 
 COPY . .
 ENV VITE_APP_RELEASE_PROJECT_ISWEB=true
