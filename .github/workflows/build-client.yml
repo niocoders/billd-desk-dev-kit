@@ -1,0 +1,240 @@
+name: Build Desktop Client (Windows / macOS / Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      brand_name:
+        description: "自定义软件品牌名称（例如 MyRemoteDesk）"
+        required: false
+        default: "MyRemoteDesk"
+      app_id:
+        description: "自定义应用包名（例如 com.niocoders.remotedesk）"
+        required: false
+        default: "com.niocoders.remotedesk"
+      prod_domain:
+        description: "自建服务端主域名（注入 src/spec-config.ts，例如 desk.example.com，留空读 Variable PROD_DOMAIN）"
+        required: false
+        default: ""
+      api_base_url:
+        description: "自建服务端 API 地址（留空读 Variable API_BASE_URL）"
+        required: false
+        default: ""
+      ws_url:
+        description: "自建服务端 WebSocket 地址（留空读 Variable WS_URL）"
+        required: false
+        default: ""
+      turn_host:
+        description: "自建 Coturn 公网 IP 或域名（留空读 Variable TURN_HOST）"
+        required: false
+        default: ""
+      turn_port:
+        description: "Coturn 端口（默认 3478）"
+        required: false
+        default: "3478"
+      upstream_repo:
+        description: "客户端源码仓库（默认 galaxy-s10/billd-desk，可改为你自己二开后的仓库）"
+        required: false
+        default: "galaxy-s10/billd-desk"
+      upstream_ref:
+        description: "源码分支或 Tag（留空默认拉取默认分支）"
+        required: false
+        default: ""
+      release_tag:
+        description: "发布到 GitHub Releases 的版本号（如 v1.0.0；留空则仅保存 Actions 构建产物）"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os_label }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os_label: windows-x64
+            runner: windows-latest
+            eb_args: "--win --x64"
+          - os_label: macos-universal
+            runner: macos-latest
+            eb_args: "--mac"
+          - os_label: linux-x64
+            runner: ubuntu-latest
+            eb_args: "--linux --x64"
+
+    env:
+      BRAND_NAME: ${{ inputs.brand_name || vars.BRAND_NAME || 'MyRemoteDesk' }}
+      APP_ID: ${{ inputs.app_id || vars.APP_ID || 'com.niocoders.remotedesk' }}
+      PROD_DOMAIN: ${{ inputs.prod_domain || vars.PROD_DOMAIN || '' }}
+      API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL || '' }}
+      WS_URL: ${{ inputs.ws_url || vars.WS_URL || '' }}
+      TURN_HOST: ${{ inputs.turn_host || vars.TURN_HOST || '' }}
+      TURN_PORT: ${{ inputs.turn_port || vars.TURN_PORT || '3478' }}
+      TURN_USER: ${{ secrets.TURN_USER || vars.TURN_USER || 'billd' }}
+      TURN_PASSWORD: ${{ secrets.TURN_PASSWORD || '' }}
+      UPSTREAM_REPO: ${{ inputs.upstream_repo || vars.UPSTREAM_REPO || 'galaxy-s10/billd-desk' }}
+      UPSTREAM_REF: ${{ inputs.upstream_ref || vars.UPSTREAM_REF || '' }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+    steps:
+      - name: Checkout deploy kit
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Prepare client source code
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "repos/billd-desk/package.json" ]; then
+            echo "[INFO] 检测到仓库内置二开源码 repos/billd-desk，直接使用。"
+            cp -R repos/billd-desk client-src
+          else
+            echo "[INFO] 克隆客户端源码: https://github.com/${UPSTREAM_REPO}.git"
+            if [ -n "${UPSTREAM_REF}" ]; then
+              git clone --depth 1 --branch "${UPSTREAM_REF}" "https://github.com/${UPSTREAM_REPO}.git" client-src
+            else
+              git clone --depth 1 "https://github.com/${UPSTREAM_REPO}.git" client-src
+            fi
+          fi
+
+      - name: Inject custom branding, fix macOS icon path & configure endpoints
+        shell: bash
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          const root = path.resolve('client-src');
+          const brandName = process.env.BRAND_NAME || 'MyRemoteDesk';
+          const appId = process.env.APP_ID || 'com.niocoders.remotedesk';
+          const prodDomain = process.env.PROD_DOMAIN || '';
+          const apiBaseUrl = process.env.API_BASE_URL || '';
+          const wsUrl = process.env.WS_URL || '';
+          const turnHost = process.env.TURN_HOST || '';
+          const turnPort = process.env.TURN_PORT || '3478';
+          const turnUser = process.env.TURN_USER || 'billd';
+          const turnPassword = process.env.TURN_PASSWORD || '';
+
+          // 1. 更新 package.json 中的 productName
+          const pkgPath = path.join(root, 'package.json');
+          if (fs.existsSync(pkgPath)) {
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+            pkg.productName = brandName;
+            fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+            console.log(`[OK] package.json productName -> ${brandName}`);
+          }
+
+          // 2. 更新 electron-builder.json5 中的 appId / productName，并修复上游 icon.incs 拼写问题
+          const ebPath = path.join(root, 'electron-builder.json5');
+          if (fs.existsSync(ebPath)) {
+            let txt = fs.readFileSync(ebPath, 'utf8');
+            txt = txt.replace(/appId:\s*'[^']*'/g, `appId: '${appId}'`);
+            txt = txt.replace(/\/\/\s*productName:\s*'[^']*'/g, `productName: '${brandName}'`);
+            txt = txt.replace(/build\/icons\/icon\.incs/g, 'build/icons/icon.icns');
+            fs.writeFileSync(ebPath, txt, 'utf8');
+            console.log(`[OK] electron-builder.json5 已更新 (appId=${appId}, icon.icns 已校验)`);
+          }
+
+          // 3. 如填写了主域名，注入 src/spec-config.ts
+          const specPath = path.join(root, 'src', 'spec-config.ts');
+          if (prodDomain && fs.existsSync(specPath)) {
+            let spec = fs.readFileSync(specPath, 'utf8');
+            spec = spec.replace(/export const prodDomain\s*=\s*['"][^'"]*['"];?/g, `export const prodDomain = '${prodDomain}';`);
+            fs.writeFileSync(specPath, spec, 'utf8');
+            console.log(`[OK] src/spec-config.ts prodDomain -> ${prodDomain}`);
+          }
+
+          // 4. 更新 index.html 标题
+          const indexHtml = path.join(root, 'index.html');
+          if (fs.existsSync(indexHtml)) {
+            let html = fs.readFileSync(indexHtml, 'utf8');
+            html = html.replace(/<title>.*?<\/title>/i, `<title>${brandName}</title>`);
+            fs.writeFileSync(indexHtml, html, 'utf8');
+            console.log('[OK] index.html 标题已更新');
+          }
+
+          // 5. 生成 .env.production（供前端或自定义二开逻辑读取）
+          const envLines = [
+            `VITE_APP_TITLE=${brandName}`,
+            `VITE_APP_RELEASE_PROJECT_ISWEB=false`,
+          ];
+          if (apiBaseUrl) envLines.push(`VITE_API_BASE_URL=${apiBaseUrl}`);
+          if (wsUrl) envLines.push(`VITE_WS_URL=${wsUrl}`);
+          if (turnHost) {
+            envLines.push(`VITE_STUN_URL=stun:${turnHost}:${turnPort}`);
+            envLines.push(`VITE_TURN_URL=turn:${turnHost}:${turnPort}`);
+            envLines.push(`VITE_TURN_USER=${turnUser}`);
+            envLines.push(`VITE_TURN_PASSWORD=${turnPassword}`);
+          }
+          fs.writeFileSync(path.join(root, '.env.production'), envLines.join('\n') + '\n', 'utf8');
+          console.log('[OK] 已写入 client-src/.env.production');
+          EOF
+
+      - name: Install dependencies
+        working-directory: client-src
+        shell: bash
+        run: |
+          pnpm install --no-frozen-lockfile
+
+      - name: Build Vite bundle & Electron installer (${{ matrix.os_label }})
+        working-directory: client-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec vite build
+          pnpm exec electron-builder ${{ matrix.eb_args }} --publish never
+
+      - name: Collect installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          if [ -d client-src/electron-release ]; then
+            find client-src/electron-release -type f \
+              \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.rpm" \) \
+              ! -name "*blockmap*" \
+              -exec cp -v {} artifacts/ \;
+          fi
+          ls -lh artifacts/
+
+      - name: Upload build artifact (${{ matrix.os_label }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-${{ matrix.os_label }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != '' }}
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          name: "Desktop Client ${{ inputs.release_tag || github.ref_name }}"
+          generate_release_notes: true
+          files: release-files/*

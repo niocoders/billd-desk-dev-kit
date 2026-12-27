@@ -1,0 +1,35 @@
+# ============================================================
+# Coturn STUN / TURN 中继服务器配置模板
+# 执行 scripts/sync-config.sh 或 sync-config.ps1 自动渲染为 turnserver.conf
+# ============================================================
+
+# 监听端口（TCP & UDP）
+listening-port=__TURN_PORT__
+tls-listening-port=__TURN_TLS_PORT__
+
+# 云服务器真实公网 IP（必填！否则公网 NAT 穿透和中继无法建立）
+external-ip=__PUBLIC_IP__
+
+# 媒体中继 UDP 端口范围（建议安全组放行此范围，默认仅 200 个端口便于运维管控）
+min-port=__TURN_MIN_PORT__
+max-port=__TURN_MAX_PORT__
+
+# 长期凭证认证（防止被公网扫描盗用中继带宽）
+lt-cred-mech
+user=__TURN_USER__:__TURN_PASSWORD__
+realm=__TURN_REALM__
+
+# 性能与安全加固
+fingerprint
+no-multicast-peers
+no-cli
+stale-nonce=600
+# 禁止通过 TURN 探测内网私网段（安全最佳实践）
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+
+# 日志输出到 stdout 方便 docker logs 查看
+simple-log
+no-stdout-log=false

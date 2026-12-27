@@ -1,0 +1,137 @@
+# ============================================================
+# BilldDesk 全栈一键编排（MySQL + Redis + Coturn + 源码构建服务）
+# 架构说明：
+#   - 默认仅启动基础设施（mysql / redis / coturn），方便本地二开直连调试：
+#       docker compose --env-file ../.env up -d
+#   - 加入 --profile full 从 ../repos/* 源码一键构建并运行全部生产服务：
+#       docker compose --env-file ../.env --profile full up -d --build
+# ============================================================
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: billd-mysql
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-billd_desk}
+      MYSQL_USER: ${MYSQL_USER:-billd}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - billd-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: billd-redis
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./data/redis:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - billd-net
+
+  coturn:
+    image: coturn/coturn:latest
+    container_name: billd-coturn
+    restart: unless-stopped
+    # Linux 生产环境推荐直接 host 网络，避免大量 UDP 端口 NAT 映射导致的性能损耗
+    network_mode: host
+    volumes:
+      - ./coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    command: ["-c", "/etc/coturn/turnserver.conf"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 以下服务在拉取 ../repos/* 源码并完成 sync-config 后，使用 --profile full 一键构建部署
+  billd-server:
+    profiles: ["full"]
+    build:
+      context: ../repos/billd-desk-server
+      dockerfile: ../../server/docker/Dockerfile.server
+    container_name: billd-desk-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      NODE_ENV: production
+      NODE_APP_RELEASE_PROJECT_NAME: billd-desk-server
+      NODE_APP_RELEASE_PROJECT_ENV: prod
+      NODE_APP_RELEASE_PROJECT_PORT: ${SERVER_PORT:-4300}
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-4300}:${SERVER_PORT:-4300}"
+    networks:
+      - billd-net
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  billd-web:
+    profiles: ["full"]
+    build:
+      context: ../repos/billd-desk
+      dockerfile: ../../server/docker/Dockerfile.web
+      args:
+        BUILD_CMD: "pnpm run build:prod || pnpm run build"
+    container_name: billd-desk-web
+    restart: unless-stopped
+    depends_on:
+      - billd-server
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - billd-net
+
+  billd-admin:
+    profiles: ["full"]
+    build:
+      context: ../repos/billd-desk-admin
+      dockerfile: ../../server/docker/Dockerfile.web
+      args:
+        BUILD_CMD: "pnpm run build"
+    container_name: billd-desk-admin
+    restart: unless-stopped
+    depends_on:
+      - billd-server
+    ports:
+      - "127.0.0.1:8081:80"
+    networks:
+      - billd-net
+
+networks:
+  billd-net:
+    driver: bridge

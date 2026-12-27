@@ -1,0 +1,27 @@
+# ============================================================
+# billd-desk-server 多阶段构建 Dockerfile（Node 20 + pnpm）
+# ============================================================
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+COPY package.json pnpm-lock.yaml* package-lock.json* ./
+RUN if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile || pnpm install; else npm install; fi
+
+COPY . .
+RUN pnpm run build || npm run build
+
+FROM node:20-alpine AS runner
+
+WORKDIR /app
+ENV NODE_ENV=production
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+COPY --from=builder /app/package.json /app/pnpm-lock.yaml* ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/src/secret ./src/secret
+
+EXPOSE 4300
+CMD ["sh", "-c", "if [ -f dist/index.js ]; then node dist/index.js; else pnpm run start:prod || npm run start:prod; fi"]

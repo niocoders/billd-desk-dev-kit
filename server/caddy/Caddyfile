@@ -1,0 +1,31 @@
+# ============================================================
+# Caddy 2 自动 HTTPS + WebSocket 反代配置（BilldDesk 全栈）
+# ============================================================
+
+{
+	email {$ACME_EMAIL}
+}
+
+# 1. Web 浏览器远控客户端入口
+{$WEB_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy billd-web:80
+}
+
+# 2. Web 设备与用户管理后台入口
+{$ADMIN_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy billd-admin:80
+}
+
+# 3. 后端 API & Socket.IO WebRTC 信令通道
+{$API_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy billd-server:{$SERVER_PORT} {
+		header_up X-Real-IP {remote_host}
+		transport http {
+			read_timeout 24h
+			write_timeout 24h
+		}
+	}
+}
